@@ -5,13 +5,13 @@ import FormData from "form-data";
 import { blue, bold, green, red, white, yellow } from "picocolors";
 import { convertToMultipart, verifyMultipatConfig } from "./convertToMultipart";
 import Help from "./help";
-import type { XrayTest as XrayTestCloud, XrayTestResult as XrayTestResultCloud } from "./types/cloud.types";
+import type { XrayTest as XrayTestCloud, XrayTestIteration, XrayTestResult as XrayTestResultCloud } from "./types/cloud.types";
 import type { ExecInfo } from "./types/execInfo.types";
-import type { XrayTestResult as XrayTestResultServer, XrayTest as XrayTestServer } from "./types/server.types";
 import type { XrayOptions } from "./types/xray.types";
+import * as https from "node:https";
 
-type XrayTestResult = XrayTestResultCloud | XrayTestResultServer;
-type XrayTest = XrayTestCloud | XrayTestServer;
+type XrayTestResult = XrayTestResultCloud;
+type XrayTest = XrayTestCloud;
 
 export class XrayService {
   private readonly jira: string;
@@ -29,7 +29,8 @@ export class XrayService {
   constructor(options: XrayOptions) {
     // Init vars
     this.options = options;
-    this.help = new Help(this.options.jira.type);
+    this.help = new Help();
+    this.type = "cloud";
     this.dryRun = options.dryRun === true;
     this.runResult = options.runResult === true;
     this.limitEvidenceSize = options.limitEvidenceSize === undefined ? 104857600 : options.limitEvidenceSize;
@@ -37,10 +38,6 @@ export class XrayService {
     // Set Jira URL
     if (!options.jira.url) throw new Error('"jira.url" option is missed. Please, provide it in the config');
     this.jira = options.jira.url;
-
-    // Set Jira Server Type
-    if (!options.jira.type) throw new Error('"jira.type" option is missed. Please, provide it in the config');
-    this.type = options.jira.type;
 
     // Set Jira API apiVersion
     if (!options.jira.apiVersion) throw new Error('"jira.apiVersion" option is missed. Please, provide it in the config');
@@ -51,11 +48,11 @@ export class XrayService {
 
     // Set if multipart should be used
     if (options.useMultipart) {
-      if (this.type !== "cloud") {
-        throw new Error("Multipart upload is only supported for Xray Cloud");
-      }
       verifyMultipatConfig(options);
     }
+    axios.defaults.httpsAgent = new https.Agent({
+      rejectUnauthorized: false,
+    });
 
     this.axios.defaults.headers.options = {
       "Content-Type": "application/json",
@@ -241,7 +238,6 @@ export class XrayService {
     let xray = "";
     let username = "";
     let password = "";
-    let token = "";
     switch (this.type) {
       case "cloud":
         // Set Xray Server URL
@@ -279,56 +275,11 @@ export class XrayService {
 
         break;
 
-      case "server":
-        // Set Xray Server URL
-        if (!options.jira?.url) throw new Error('"host" option is missed. Please, provide it in the config');
-        xray = options.jira?.url;
-
-        // Set Xray Credencials
-        if (options.server) {
-          if ("token" in options.server) {
-            token = options.server.token as string;
-          } else if ("username" in options.server && "password" in options.server) {
-            username = options.server.username as string;
-            password = options.server.password as string;
-          } else {
-            throw new Error(
-              '"server.token" or "server.username & server.password" options are missing. Please provide either token or username and password in the config',
-            );
-          }
-        }
-
-        // Set Request URL
-        this.requestUrl = xray + (this.apiVersion !== "1.0" ? `rest/raven/${this.apiVersion}/api` : "rest/raven/1.0");
-
-        //Create Axios Instance with Auth
-        if (token) {
-          this.axios = axios.create({
-            baseURL: xray,
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-          });
-        }
-        if (username && password) {
-          this.axios = axios.create({
-            baseURL: xray,
-            auth: {
-              username,
-              password,
-            },
-            headers: {
-              "Content-Type": "application/json",
-            },
-          });
-        }
-        break;
     }
   }
 
   private async postResultToJira(URL: string, results: XrayTestResult) {
-    if (!this.isXrayCloudAuthenticated && this.type === "cloud") {
+    if (!this.isXrayCloudAuthenticated ) {
       await this.initialzeJiraConnection(this.options);
     }
 
@@ -338,7 +289,7 @@ export class XrayService {
     }
 
     let key = "";
-    if (this.options.useMultipart && this.type === "cloud") {
+    if (this.options.useMultipart ) {
       const multiPartUrl = `${this.options.multiPart.multiPartUrl + (this.options.multiPart.multiPartUrl?.endsWith("/") ? "" : "/")}api/${this.apiVersion}/import/execution/multipart`;
       const multipartFiles = await convertToMultipart(results as XrayTestResultCloud, this.options.multiPart);
       key = await sendMultpartToXray(this.axios, multipartFiles, multiPartUrl);
@@ -351,7 +302,7 @@ export class XrayService {
   private isFlaky(test: XrayTest) {
     if (
       test.iterations?.some(
-        (iteration) =>
+        (iteration: XrayTestIteration) =>
           iteration.status === this.help.convertPwStatusToXray("failed") ||
           iteration.status === this.help.convertPwStatusToXray("timedOut"),
       )
@@ -370,8 +321,7 @@ export class XrayService {
     for (let i: number = results.tests.length - 1; i > 0; i--) {
       if (results.tests[i].status.includes("PASS")) continue;
       console.log(`${bold(yellow(`⚠️  Removing evidence from:  ${results.tests[i].testKey}`))}`);
-      if (this.options.server) (results.tests[i] as XrayTestServer).evidences = [];
-      else (results.tests[i] as XrayTestCloud).evidence = [];
+      (results.tests[i] as XrayTestCloud).evidence = [];
       if (byteSize(JSON.stringify(results)) < this.limitEvidenceSize) break;
     }
     if (this.options.debug) fs.writeFileSync("xray-payload-trim.json", JSON.stringify(results));
@@ -425,8 +375,5 @@ async function sendSinglePartToXray(axios: Axios, url: string, results: XrayTest
   }
 
   let key = response.data.key;
-  if (options.jira.type === "server") {
-    key = response.data.testExecIssue.key;
-  }
   return key;
 }

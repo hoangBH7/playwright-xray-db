@@ -1,20 +1,6 @@
 import type { AxiosProxyConfig } from "axios";
 import type { XrayFields } from "./cloud.types";
 
-type ServerWithToken = {
-  token: string;
-  username?: never;
-  password?: never;
-};
-
-type ServerWithBasicAuth = {
-  token?: never;
-  username: string;
-  password: string;
-};
-
-type Server = ServerWithToken | ServerWithBasicAuth;
-
 export type JiraXrayStatusMapping = {
   passed: string;
   failed: string;
@@ -26,7 +12,7 @@ export type JiraXrayStatusMapping = {
 export interface XrayOptions {
   jira: {
     url: string;
-    type: "server" | "cloud";
+    // type: "cloud";
     apiVersion: string;
   };
   cloud?: {
@@ -34,7 +20,6 @@ export interface XrayOptions {
     client_secret?: string;
     xrayUrl?: string;
   };
-  server?: Server;
   projectKey: string;
   testPlan: string;
   testExecution?: string;

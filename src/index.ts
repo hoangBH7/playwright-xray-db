@@ -26,7 +26,7 @@ class XrayReporter implements Reporter {
 
   constructor(options: XrayOptions) {
     this.options = options;
-    this.help = new Help(this.options.jira.type);
+    this.help = new Help();
     this.xrayService = new XrayService(this.options);
     this.uploadScreenShot = options.uploadScreenShot;
     this.uploadTrace = options.uploadTrace;
@@ -146,7 +146,6 @@ class XrayReporter implements Reporter {
       uploadScreenshot: this.uploadScreenShot,
       uploadTrace: this.uploadTrace,
       uploadVideo: this.uploadVideo,
-      jiraType: this.options.jira.type,
       jiraXrayStatusMapping: this.options.jiraXrayStatusMapping,
     });
 

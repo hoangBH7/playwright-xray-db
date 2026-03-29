@@ -1,31 +1,16 @@
 import type { TestStatus } from "@playwright/test/reporter";
-import dayjs from "dayjs";
 import { XrayCloudStatus } from "./types/cloud.types";
-import { XrayServerStatus } from "./types/server.types";
 
 class Help {
-  public jiraType = "";
-  constructor(jiraType: string) {
-    this.jiraType = jiraType;
+  constructor() {
   }
 
   convertPwStatusToXray(status: TestStatus): string {
-    switch (this.jiraType) {
-      case "cloud":
         return XrayCloudStatus[status];
-      case "server":
-        return XrayServerStatus[status];
-      default:
-        return "";
-    }
   }
 
   getFormatData(date: Date) {
-    if (this.jiraType === "cloud") {
       return date.toISOString();
-    }
-    const d = dayjs(date);
-    return d.format();
   }
 
   convertMsToTime(milliseconds: number) {

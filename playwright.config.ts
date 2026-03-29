@@ -6,24 +6,18 @@ const config: PlaywrightTestConfig = {
       "./src/index.ts",
       {
         jira: {
-          url: "https://client.atlassian.net/",
-          type: "cloud", // cloud, server
+          url: "https://shbbank.atlassian.net/",
           apiVersion: "1.0",
         },
         cloud: {
-          client_id: "",
-          client_secret: "",
-        },
-        server: {
-          token: "",
-          username: "",
-          password: "",
+          client_id: "A5EC79888DBA41A9A8B4D1361358CABF",
+          client_secret: "369871c73dd55e3b6381928f32ac6bb0546379ff14871b20a19df04409aef4ef",
         },
         uploadScreenShot: true,
         uploadTrace: true,
         uploadVideo: true,
-        projectKey: "CODE",
-        testPlan: "CODE-1820",
+        projectKey: "CP",
+        testPlan: "CP-1181",
       },
     ],
   ],
