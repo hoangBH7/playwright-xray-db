@@ -1,23 +1,32 @@
 import type { PlaywrightTestConfig } from "@playwright/test";
 
+const requiredEnv = (name: string) => {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  return value;
+};
+
 const config: PlaywrightTestConfig = {
   reporter: [
     [
       "./src/index.ts",
       {
         jira: {
-          url: "https://shbbank.atlassian.net/",
+          url: requiredEnv("JIRA_URL"),
           apiVersion: "1.0",
         },
         cloud: {
-          client_id: "A5EC79888DBA41A9A8B4D1361358CABF",
-          client_secret: "369871c73dd55e3b6381928f32ac6bb0546379ff14871b20a19df04409aef4ef",
+          client_id: requiredEnv("XRAY_CLIENT_ID"),
+          client_secret: requiredEnv("XRAY_CLIENT_SECRET"),
         },
         uploadScreenShot: true,
         uploadTrace: true,
         uploadVideo: true,
-        projectKey: "CP",
-        testPlan: "CP-1181",
+        projectKey: requiredEnv("XRAY_PROJECT_KEY"),
+        testPlan: requiredEnv("XRAY_TEST_PLAN"),
+        testExecution: process.env.XRAY_TEST_EXECUTION,
       },
     ],
   ],

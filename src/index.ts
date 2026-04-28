@@ -2,6 +2,7 @@ import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult } fr
 import { blue, bold, green, magenta, red, white, yellow } from "picocolors";
 import { convertToXrayJson } from "./convert";
 import Help from "./help";
+import { JiraTestCaseService } from "./jira-testcase.service";
 import type { XrayTest, XrayTestResult } from "./types/cloud.types";
 import type { ExecInfo } from "./types/execInfo.types";
 import type { XrayOptions } from "./types/xray.types";
@@ -22,6 +23,7 @@ class XrayReporter implements Reporter {
   private projectsToExclude: string | string[] | undefined;
   private stepCategories = ["expect", "pw:api", "test.step"];
   private readonly testsByKey: Map<string, TestResult[]>;
+  private readonly jiraTestCaseService?: JiraTestCaseService;
   useMultipart: boolean | undefined;
 
   constructor(options: XrayOptions) {
@@ -34,6 +36,7 @@ class XrayReporter implements Reporter {
     this.useMultipart = options.useMultipart;
     this.stepCategories = options.stepCategories === undefined ? this.stepCategories : options.stepCategories;
     this.testsByKey = new Map();
+    this.jiraTestCaseService = JiraTestCaseService.isEnabled() ? new JiraTestCaseService() : undefined;
     this.testResults = {
       testExecutionKey: this.options.testExecution,
       info: {
@@ -88,7 +91,9 @@ class XrayReporter implements Reporter {
   }
   async onTestEnd(testCase: TestCase, result: TestResult) {
     const testCaseId = testCase.title.match(this.testCaseKeyPattern);
-    const testCodes: string = testCaseId?.[1] ?? "";
+    const testCodes: string = this.jiraTestCaseService
+      ? await this.resolveTestKeyFromJira(testCase, result)
+      : testCaseId?.[1] ?? process.env.XRAY_TEST_KEY ?? "";
     const projectId = JSON.stringify(testCase.parent.project()).match(/__projectId":"(.*)"/)?.[1];
     if (this.execInfo.testedBrowser !== projectId) {
       return;
@@ -154,6 +159,14 @@ class XrayReporter implements Reporter {
     } else {
       console.log(`There are no tests with such ${this.testCaseKeyPattern} key pattern`);
     }
+    await this.jiraTestCaseService?.close();
+  }
+
+  private async resolveTestKeyFromJira(testCase: TestCase, result: TestResult) {
+    if (!this.jiraTestCaseService) {
+      return "";
+    }
+    return this.jiraTestCaseService.resolveTestKey(testCase, result);
   }
 
   // biome-ignore lint/complexity/noBannedTypes: Allow for {}
